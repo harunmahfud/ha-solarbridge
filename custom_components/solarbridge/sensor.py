@@ -44,11 +44,24 @@ class SolarBridgeSensor(CoordinatorEntity, SensorEntity):
 
     @property
     def available(self):
-        """Expose only thresholds and levels matching the inverter's control basis."""
+        """Exclude invalid energy samples and measurements for other battery modes."""
+        if not super().available:
+            return False
+        data = self.coordinator.data
+        # Deye can zero these lifetime counters on reconnect while PV stays nonzero.
+        # Publishing that sample would make Home Assistant count a meter reset.
+        if self._attr_device_class == "energy" and all(
+            data.get(key) == 0
+            for key in (
+                "total_load_consumption",
+                "total_grid_bought",
+                "total_battery_charge",
+                "total_battery_discharge",
+            )
+        ):
+            return False
         required_mode = self._description.get("battery_mode")
-        return super().available and (
-            required_mode is None or self.coordinator.data.get("battery_mode") == required_mode
-        )
+        return required_mode is None or data.get("battery_mode") == required_mode
 
     @property
     def native_value(self):

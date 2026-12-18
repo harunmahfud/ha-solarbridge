@@ -39,6 +39,17 @@ The profile also reads the Li-BMS telemetry block at registers `312–319`. Regi
 
 Register `0x009A` (154) is exposed read-only as **Inverter Output Voltage** (`uint16`, 0.1 V), following maintained Deye/Sunsynk single-phase register maps. The existing `150–249` read already includes this register, so the entity adds no Modbus request. Physical comparison with the SUN-6K-SG05LP1-EU-SM2-P inverter display was not possible in automated validation; treat the value as model-specific and verify it before relying on it for diagnostics.
 
+### Energy readings during reconnects
+
+If lifetime load, grid import, battery charge and battery discharge all read zero
+together, SolarBridge marks all 12 daily and lifetime energy sensors unavailable.
+This prevents Home Assistant from counting a reconnect as a meter reset, even
+when the inverter still reports solar production. Live power readings and normal
+midnight resets are unaffected.
+
+On a new or factory-reset inverter, energy readings may stay unavailable until
+one of those four lifetime counters becomes nonzero.
+
 ### Battery capacity
 
 **Battery capacity** (`battery_capacity`) is a read-only diagnostic sensor for
