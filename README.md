@@ -41,98 +41,40 @@ Register `0x009A` (154) is exposed read-only as **Inverter Output Voltage** (`ui
 
 ### Energy readings during reconnects
 
-If lifetime load, grid import, battery charge and battery discharge all read zero
-together, SolarBridge marks all 12 daily and lifetime energy sensors unavailable.
-This prevents Home Assistant from counting a reconnect as a meter reset, even
-when the inverter still reports solar production. Live power readings and normal
-midnight resets are unaffected.
+If lifetime load, grid import, battery charge and battery discharge all read zero together, SolarBridge marks all 12 daily and lifetime energy sensors unavailable. This prevents Home Assistant from counting a reconnect as a meter reset, even when the inverter still reports solar production. Live power readings and normal midnight resets are unaffected.
 
-On a new or factory-reset inverter, energy readings may stay unavailable until
-one of those four lifetime counters becomes nonzero.
+On a new or factory-reset inverter, energy readings may stay unavailable until one of those four lifetime counters becomes nonzero.
 
 ### Battery capacity
 
-**Battery capacity** (`battery_capacity`) is a read-only diagnostic sensor for
-the inverter's configured battery capacity in **Ah**, not SOC, remaining charge,
-or a measured usable-capacity estimate. It reads storage-inverter register
-**204** (`uint16`, 1 Ah per count), already included in the `150–249` fast read,
-so it adds no Modbus requests and works in both Voltage and Capacity modes.
-The [Deye Modbus protocol V118](https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf#page=21),
-page 21, lists “Batt Capacity,” range `0–2000`, unit `1 Ah`, and
-“200 means 200AH.” Although the protocol marks the setting R/W, SolarBridge
-only reads it. No percentage or energy conversion is applied. Verify it against
-your inverter's configured value; this mapping has not been physically checked
-on the supported inverter during automated testing.
+**Battery capacity** (`battery_capacity`) is a read-only diagnostic sensor for the inverter's configured battery capacity in **Ah**, not SOC, remaining charge, or a measured usable-capacity estimate. It reads storage-inverter register **204** (`uint16`, 1 Ah per count), already included in the `150–249` fast read, so it adds no Modbus requests and works in both Voltage and Capacity modes. The [Deye Modbus protocol V118](https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf#page=21), page 21, lists “Batt Capacity,” range `0–2000`, unit `1 Ah`, and “200 means 200AH.” Although the protocol marks the setting R/W, SolarBridge only reads it. No percentage or energy conversion is applied. Verify it against your inverter's configured value; this mapping has not been physically checked on the supported inverter during automated testing.
 
 ### Battery control mode
 
-Battery chemistry and control basis are separate inverter settings. SolarBridge
-reads **Battery type** at register 200 (`0`: Lead-acid, `1`: Lithium) and
-**Battery operation mode** at register 213 (`0`: Voltage, `1`: Capacity,
-`2`: No battery). It never infers voltage mode from chemistry or BMS readings.
+Battery chemistry and control basis are separate inverter settings. SolarBridge reads **Battery type** at register 200 (`0`: Lead-acid, `1`: Lithium) and **Battery operation mode** at register 213 (`0`: Voltage, `1`: Capacity, `2`: No battery). It never infers voltage mode from chemistry or BMS readings.
 
 | Control basis | Live level | Shutdown / restart / low thresholds | Time-of-use targets |
 | --- | --- | --- | --- |
 | Voltage | `battery_voltage`, register 183, 0.01 V | `battery_shutdown_voltage`, `battery_restart_voltage`, `battery_low_voltage`, registers 220–222, 0.01 V | `tou_voltage_1`–`tou_voltage_6`, registers 262–267, 0.01 V |
 | Capacity | `battery_soc`, register 184, % | `battery_shutdown_soc`, `battery_restart_soc`, `battery_low_soc`, registers 217–219, % | `tou_soc_1`–`tou_soc_6`, registers 268–273, % |
 
-SOC and mode-specific thresholds/TOU entities become unavailable when their
-control basis is inactive, unknown, or set to No battery. Mode changes take
-effect on the next successful fast poll, together with freshly read TOU
-targets. Battery-terminal voltage remains available as a physical measurement.
-Both level entities include `battery_mode` and `battery_type` state attributes
-for dashboards. All entity IDs and units stay stable: volts never replace the
-value of a percentage entity, and no generic voltage-to-SOC curve is assumed.
-The separate BMS entities remain literal BMS register readings, not a fallback
-for a voltage-controlled battery's level.
+SOC and mode-specific thresholds/TOU entities become unavailable when their control basis is inactive, unknown, or set to No battery. Mode changes take effect on the next successful fast poll, together with freshly read TOU targets. Battery-terminal voltage remains available as a physical measurement. Both level entities include `battery_mode` and `battery_type` state attributes for dashboards. All entity IDs and units stay stable: volts never replace the value of a percentage entity, and no generic voltage-to-SOC curve is assumed. The separate BMS entities remain literal BMS register readings, not a fallback for a voltage-controlled battery's level.
 
-These settings use registers already covered by the existing read ranges.
-Definitions follow the original [Deye Modbus protocol
-V118](https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf),
-pages 21–24, cross-checked against the maintained
-[SG0*LP1 mapping](https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml).
-Automated tests validate decoding and live mode changes, but these newly
-exposed settings have not been compared with the physical inverter display;
-verify them on your firmware before relying on them for diagnostics.
+These settings use registers already covered by the existing read ranges. Definitions follow the original [Deye Modbus protocol V118](https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf), pages 21–24, cross-checked against the maintained [SG0*LP1 mapping](https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_hybrid.yaml). Automated tests validate decoding and live mode changes, but these newly exposed settings have not been compared with the physical inverter display; verify them on your firmware before relying on them for diagnostics.
 
 ### External changes and Weather Shield
 
-Operation mode, battery type, protection thresholds, and every TOU time, power,
-SOC/voltage target and grid/generator charge flag are read on each configured
-fast poll (10 seconds by default). The `250–279` TOU block now runs every fast
-poll rather than once a minute; other slow telemetry remains on the 60-second
-tier. Values reflect the last completed device read, not instantaneous changes
-between polls. The existing addresses, scales, units, and entity IDs are unchanged.
+Operation mode, battery type, protection thresholds, and every TOU time, power, SOC/voltage target and grid/generator charge flag are read on each configured fast poll (10 seconds by default). The `250–279` TOU block now runs every fast poll rather than once a minute; other slow telemetry remains on the 60-second tier. Values reflect the last completed device read, not instantaneous changes between polls. The existing addresses, scales, units, and entity IDs are unchanged.
 
-Any failed or backoff-deferred poll marks entities unavailable immediately,
-rather than displaying cached settings as current for three failed attempts.
-Home Assistant omits battery mode/type attributes while those entities are unavailable.
-Recovery and reload read the inverter again; nothing is restored or written back.
+Any failed or backoff-deferred poll marks entities unavailable immediately, rather than displaying cached settings as current for three failed attempts. Home Assistant omits battery mode/type attributes while those entities are unavailable. Recovery and reload read the inverter again; nothing is restored or written back.
 
-The [Deye Cloud App User Manual V2.2](https://eo.deyeinverter.com/deyeinverter/2026/10/14/DeyeCloudAppUserManual-cLdm.pdf),
-section 6.3.3, describes Weather Shield overriding existing strategies and preset
-values when severe weather is forecast. SolarBridge displays those changes just
-like changes from the inverter panel, another integration, or an automation.
-No verified local Weather Shield-active register is known for this profile.
-High targets or enabled grid charging do not prove a storm override, so no
-inferred active indicator is exposed. Check the Deye Cloud app for its actual
-Weather Shield status, alerts, and command records.
+The [Deye Cloud App User Manual V2.2](https://eo.deyeinverter.com/deyeinverter/2026/10/14/DeyeCloudAppUserManual-cLdm.pdf), section 6.3.3, describes Weather Shield overriding existing strategies and preset values when severe weather is forecast. SolarBridge displays those changes just like changes from the inverter panel, another integration, or an automation. No verified local Weather Shield-active register is known for this profile. High targets or enabled grid charging do not prove a storm override, so no inferred active indicator is exposed. Check the Deye Cloud app for its actual Weather Shield status, alerts, and command records.
 
-To investigate a settings change, retain exact before/after values and timestamps.
-In HA History/Logbook inspect Battery operation mode, Battery type, the applicable
-voltage/SOC thresholds, and TOU time/target/grid-charge/generator-charge sensors
-for all affected slots. Find their actual entity IDs on the integration device
-page; entity names may have been customized. Check the owning integration of
-any writable `number`, `select`, `switch`, or `time` entities, plus automation and
-script traces near the change. SolarBridge itself creates only `sensor` entities
-and registers no write services. Sensor history shows when a change was observed,
-not who wrote it; correlate with cloud command logs and available HA context.
+To investigate a settings change, retain exact before/after values and timestamps. In HA History/Logbook inspect Battery operation mode, Battery type, the applicable voltage/SOC thresholds, and TOU time/target/grid-charge/generator-charge sensors for all affected slots. Find their actual entity IDs on the integration device page; entity names may have been customized. Check the owning integration of any writable `number`, `select`, `switch`, or `time` entities, plus automation and script traces near the change. SolarBridge itself creates only `sensor` entities and registers no write services. Sensor history shows when a change was observed, not who wrote it; correlate with cloud command logs and available HA context.
 
 ### Power sign semantics
 
-SolarBridge exposes the profile's decoded and scaled register values without
-normalizing or inverting their signs. For the validated
-SUN-6K-SG05LP1-EU-SM2-P profile, use these semantics:
+SolarBridge exposes the profile's decoded and scaled register values without normalizing or inverting their signs. For the validated SUN-6K-SG05LP1-EU-SM2-P profile, use these semantics:
 
 | Register / entity | Positive | Negative | Notes |
 | --- | --- | --- | --- |
@@ -143,12 +85,7 @@ SUN-6K-SG05LP1-EU-SM2-P profile, use these semantics:
 | 190 · Battery power | Discharging | Charging | Signed `int16`, W |
 | 191 · Battery current | Discharging | Charging | Signed `int16`, scaled to A; follows the battery-power direction |
 
-Maintained Deye mappings identify register 175 as aggregate inverter output
-power, while this exact profile currently exposes register 173 as L1/output
-power. The values matched on the validated single-phase unit during read-only
-sampling, but that does not establish equivalence on every firmware or model.
-Register 175 is therefore not silently substituted or exposed without further
-model validation.
+Maintained Deye mappings identify register 175 as aggregate inverter output power, while this exact profile currently exposes register 173 as L1/output power. The values matched on the validated single-phase unit during read-only sampling, but that does not establish equivalence on every firmware or model. Register 175 is therefore not silently substituted or exposed without further model validation.
 
 ## Development
 
